@@ -123,3 +123,16 @@ test("account, multi-turn via MCP, second yes and budget", () =>
     await assert.rejects(api("add_to_cart", { dish_id: "D0001" }, b), /budget/);
     assert.equal((await api("view_cart", {}, b)).total, 0);
   }));
+
+test("unavailable momos never add an unrelated dish or replace the cart", () =>
+  run(async (api) => {
+    const { token } = await api("eval/token", { ...p, city: "Pune", budget: 500 });
+    for (const message of ["i want momo", "momos", "veg momos under 300"]) {
+      const before = await api("view_cart", {}, token);
+      const r = await api("chat", { message }, token);
+      assert.match(r.reply, /Unavailable on this menu: Momos/);
+      assert.ok(r.tools.some(t => t.tool === "search_restaurants"));
+      assert.deepEqual(await api("view_cart", {}, token), before);
+      if (message === "momos") await api("chat", {message:"Veg Manchurian"}, token);
+    }
+  }));
