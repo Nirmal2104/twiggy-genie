@@ -1,6 +1,11 @@
 # Twiggy Genie
 AI Engineer · Build | Simulated food ordering in six Indian cities. No payment or real delivery. Official dataset v1 in data/. Demo data only — please use a fictional address.
 
+## Build a meal
+In Pune choose veg, no peanut and ₹500. Select **Browse menu**, filter by name, then choose Schezwan Fried Rice and Veg Manchurian. Or send both exact names joined by “and” in a single message. Each costs ₹184 in the test catalogue. The ₹368 preview leaves ₹132. Use +, − or Remove on individual lines, then Review order and explicitly approve. Editing invalidates the previous confirmation.
+
+One restaurant per checkout. Finish the current order before ordering from another kitchen. The Node app shows up to ten recent orders and can cancel a specific eligible order before preparation. All purchases are simulations.
+
 ## Start
 Use Node 24. Run these commands in the extracted project folder.
 ```sh
@@ -29,7 +34,7 @@ Use Streamable HTTP at /mcp with header Authorization: Bearer followed by a spac
 | --- | --- |
 | search_restaurants | Optional query, cuisine, min_rating, veg, diet, exclude array, min_spice, max_spice, max_price, max_eta |
 | get_menu | restaurant_id e.g. R001 and optional filters |
-| add_to_cart | dish_id e.g. D0001, quantity defaults to 1, mode add/set/replace. Zero removes |
+| add_to_cart | dish_id e.g. D0001, quantity defaults to 1, mode add/set/replace. Zero removes. Optional additional_items is an array of {dish_id, quantity} committed with the first dish. Optional swap_out replaces one line in add mode. |
 | view_cart | {} |
 | preview_order | {} returns confirmation_id, expires_at in ms and requires_second_confirmation |
 | place_order | confirmation_id after explicit yes. Ask again above ₹2000 and pass confirm_high_value true only after the second approval |
@@ -67,6 +72,8 @@ For a chat demo choose Pune, vegetarian, peanut exclusion and ₹500. Try “i w
 ### Known limits
 - Free hosting can take time to wake up. Local SQLite state can reset after sleep, restart or redeployment. Start a fresh guest session if authentication expires. Use fictional test data only.
 - The agent uses rules and selected spelling variants. Unsupported phrases can still give poor matches. No live maps or real orders.
-- The local suite has five tests including the Wakad spelling regression. The 40-turn evaluation above measures a separate set of scenarios.
+- The local suite has eight tests including the Wakad spelling regression. The 40-turn evaluation above measures a separate set of scenarios.
 
 AI usage update: Codex helped reproduce the unwanted Pani Puri fallback, change genie.js, add regression tests and verify the Render demo. The chat recognises selected Manchurian spellings and asks for clarification on unknown dish names with generic filters.
+
+Codex assisted with multi-item ordering, quantity controls, order history and regression tests. Desktop and mobile checks used simulated orders on a local Node server.

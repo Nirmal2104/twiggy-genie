@@ -119,7 +119,7 @@ app.put("/api/profile", (req, res) =>
 const descriptions = [
   "Search open local restaurants and cheapest matching dishes; prices in INR, ETA in minutes.",
   "Get safe menu by restaurant_id.",
-  "Add by dish_id. mode set updates quantity, zero removes, replace resets basket.",
+  "Add by dish_id. mode set updates quantity, zero removes, replace resets basket. Send additional_items to add a meal atomically.",
   "Get current basket.",
   "Get final total and five-minute confirmation_id. Show to user.",
   "Only after user agrees. Above 2000 ask again before confirm_high_value=true.",
@@ -204,7 +204,8 @@ app.post("/api/chat", async (req, res) => {
     });
     for (const part of answer.match(/\S+\s*/g) || []) {
       emit({ part });
-      if (!process.env.FAST) await new Promise((r) => setTimeout(r, 18));
+      if (!process.env.FAST && answer.length < 350)
+        await new Promise((r) => setTimeout(r, 18));
     }
   } catch (e) {
     emit({ error: e.message });
@@ -218,8 +219,10 @@ app.get("/api/events", (req, res) => {
   res.set({ "Content-Type": "text/event-stream", "X-Accel-Buffering": "no" });
   let last = "";
   function tick() {
-    const o = load(req.uid).orders[0];
-    const msg = JSON.stringify(o ? { id: o.order_id, status: status(o) } : {});
+    const orders = load(req.uid)
+      .orders.slice(0, 10)
+      .map((o) => ({ id: o.order_id, status: status(o) }));
+    const msg = JSON.stringify({ ...orders[0], orders });
     if (msg !== last) res.write("data: " + msg + "\n\n");
     else res.write(": ping\n\n");
     last = msg;

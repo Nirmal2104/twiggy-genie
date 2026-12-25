@@ -25,7 +25,9 @@ async function api(path, data, method = data ? "POST" : "GET") {
   if (!res.ok) throw Error((await res.json()).error);
   return path === "chat" || path === "events" ? res : res.json();
 }
+let revision = 0;
 async function refresh() {
+  const version = ++revision;
   const { profile: p, orders } = await api("me");
   $("me").textContent = p.address || p.city + " centre";
   $("prefs").textContent = [
@@ -37,35 +39,92 @@ async function refresh() {
   for (const k of ["city", "address", "budget", "diet", "allergens"])
     $("auth").elements[k].value = p[k] ?? "";
   const cart = await api("view_cart", {});
+  if (version !== revision) return;
+  const count = cart.items.reduce((sum, i) => sum + i.quantity, 0);
+  $("count").textContent = count + " item" + (count === 1 ? "" : "s");
+  $("jump").textContent = "Cart · " + count;
   $("cart").replaceChildren();
-  if (!cart.items.length)
-    append($("cart"), "Your first pick will appear here.", "", "small");
+  $("kitchen").textContent = count
+    ? "One restaurant per order · " +
+      Math.max(...cart.items.map((i) => i.eta_minutes)) +
+      " min"
+    : "Choose a dish to start your order.";
   for (const i of cart.items) {
+    const card = append($("cart"), "", "line", "article");
+    const heading = append(card, "", "spread");
+    append(heading, i.name, "", "strong");
+    append(heading, "₹" + i.quantity * i.price, "", "b");
     append(
-      $("cart"),
-      i.quantity + " × " + i.name + " · ₹" + i.quantity * i.price,
-    );
-    append(
-      $("cart"),
-      i.veg_type +
-        " · spice " +
-        i.spice_level +
-        "/5 · " +
-        i.eta_minutes +
-        " min · " +
-        (i.allergens.join(", ") || "No listed allergens"),
+      card,
+      [
+        i.veg_type,
+        "spice " + i.spice_level + "/5",
+        i.allergens.join(", ") || "No listed allergens",
+      ].join(" · "),
       "",
       "small",
     );
+    const row = append(card, "", "row quantity");
+    for (const [sign, action] of [
+      ["−", "decrease"],
+      ["+", "increase"],
+      ["Remove", "remove"],
+    ]) {
+      if (sign === "+") append(row, String(i.quantity), "", "strong");
+      const btn = append(
+        row,
+        sign,
+        action === "remove" ? "remove" : "",
+        "button",
+      );
+      btn.setAttribute("aria-label", action + " " + i.name);
+      btn.onclick = () => send(action + " " + i.id, action + " · " + i.name);
+    }
   }
   $("total").textContent = "₹" + cart.total;
+  $("fill").style.width = (p.budget ? (cart.total / p.budget) * 100 : 0) + "%";
+  $("balance").textContent =
+    "₹" + (p.budget - cart.total) + " of ₹" + p.budget + " left";
+  for (const b of $("actions").querySelectorAll("button")) b.disabled = !count;
   $("orders").replaceChildren();
-  if (orders.length) {
-    append($("orders"), orders[0].status.replaceAll("_", " "), "eyebrow");
-    append($("orders"), orders[0].items.map((i) => i.name).join(", "));
-    if (["PLACED", "ACCEPTED"].includes(orders[0].status))
-      append($("orders"), "Cancel order", "", "button").onclick = () =>
-        send("cancel");
+  if (orders.length) append($("orders"), "Recent orders", "", "h2");
+  for (const order of orders) {
+    const card = append($("orders"), "", "ticket", "article");
+    const row = append(card, "", "spread");
+    const short = order.order_id.slice(0, 6);
+    append(row, "#" + short, "", "strong");
+    const closed = ["CANCELLED", "DELIVERED"].includes(order.status);
+    append(
+      row,
+      order.status.replaceAll("_", " "),
+      closed ? "state closed" : "state",
+      "span",
+    );
+    append(
+      card,
+      order.items.map((i) => i.quantity + " × " + i.name).join(", "),
+      "",
+      "p",
+    );
+    append(
+      card,
+      "₹" +
+        order.total +
+        " · " +
+        new Date(order.created_at).toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      "",
+      "small",
+    );
+    if (["ACCEPTED", "PLACED"].includes(order.status)) {
+      const cancel = append(card, "Cancel order", "compact", "button");
+      cancel.onclick = () => {
+        if (confirm("Cancel order #" + short + "?"))
+          send("cancel " + order.order_id, "Cancel #" + short);
+      };
+    }
   }
 }
 async function lines(res, fn) {
@@ -79,21 +138,34 @@ async function lines(res, fn) {
   }
 }
 async function watch() {
+  const previous = new Map();
+  let started = false;
   await lines(await api("events"), (e) => {
-    if (e.status) {
-      say("Order " + e.id.slice(0, 6) + " · " + e.status.replaceAll("_", " "));
-      refresh();
+    for (const order of e.orders || (e.id ? [e] : [])) {
+      if (started && previous.get(order.id) !== order.status)
+        say(
+          "Order #" +
+            order.id.slice(0, 6) +
+            " · " +
+            order.status.replaceAll("_", " "),
+        );
+      previous.set(order.id, order.status);
     }
+    started = true;
+    refresh().catch(() => {
+      $("notice").textContent = "Refresh to reconnect.";
+    });
   });
 }
-async function send(message) {
+async function send(message, label = message) {
   if (!token) return $("modal").showModal();
   if (working || !message.trim()) return;
-  for (const b of $("log").querySelectorAll("button")) b.disabled = true;
+  for (const b of $("log").querySelectorAll(".approval")) b.remove();
   working = true;
   $("notice").textContent = "Checking…";
   $("message").value = "";
-  say(message, true);
+  say(label, true);
+  if (innerWidth <= 800) $("log").scrollIntoView({ block: "center" });
   const trace = append($("log"), "", "", "details"),
     summary = append(trace, "Tools", "", "summary");
   let n = 0,
@@ -117,17 +189,42 @@ async function send(message) {
     if (!n) trace.remove();
     if (b?.textContent.includes(" · from ₹")) {
       const [heading, ...rows] = b.textContent.split("\n");
+      b.classList.add("menu");
       b.textContent = heading;
+      const search = append(b, "", "", "input");
+      search.placeholder = "Search this menu";
+      search.setAttribute("aria-label", "Search this menu");
       for (const row of rows) {
-        const choice = append(b, row, "", "button");
-        choice.style.cssText = "display:block;margin-top:6px;width:100%;text-align:left";
-        choice.onclick = () => send(row.split(" · from ₹")[0]);
+        const [name, price] = row.split(" · from ");
+        const choice = append(b, name, "choice", "button");
+        append(choice, price + "  +", "", "b");
+        choice.onclick = () => send(name);
       }
-      $("log").scrollTop = b.getBoundingClientRect().top - $("log").getBoundingClientRect().top + $("log").scrollTop;
+      const empty = append(b, "No matches in this menu.", "", "small");
+      empty.hidden = true;
+      search.oninput = () => {
+        let shown = 0;
+        for (const btn of b.querySelectorAll(".choice")) {
+          btn.hidden = !btn.textContent
+            .toLowerCase()
+            .includes(search.value.trim().toLowerCase());
+          if (!btn.hidden) shown++;
+        }
+        empty.hidden = !!shown;
+      };
+      $("log").scrollTop =
+        b.getBoundingClientRect().top -
+        $("log").getBoundingClientRect().top +
+        $("log").scrollTop;
     }
     if (/say yes|with yes/i.test(b?.textContent))
       for (const word of ["Yes", "No"])
-        append($("log"), word, "", "button").onclick = () => send(word);
+        append(
+          $("log"),
+          word,
+          word === "Yes" ? "approval primary" : "approval",
+          "button",
+        ).onclick = () => send(word);
     if (!b?.querySelector("button")) $("log").scrollTop = $("log").scrollHeight;
     await refresh();
     $("notice").textContent = "";
@@ -142,7 +239,9 @@ $("compose").onsubmit = (e) => {
   send($("message").value);
 };
 for (const b of document.querySelectorAll("#ideas button,#actions button"))
-  b.onclick = () => send(b.textContent);
+  b.onclick = () =>
+    send(b.textContent === "Review order" ? "preview" : b.textContent);
+$("jump").onclick = () => $("panel").scrollIntoView({ behavior: "smooth" });
 $("account").onclick = () => $("modal").showModal();
 $("exit").onclick = async () => {
   await api("logout", {});
@@ -193,7 +292,7 @@ async function start() {
     b.hidden = b.value !== "profile";
   $("title").textContent = "Your preferences";
   say(
-    "Tap Browse menu for available dishes and prices, or tell me a dish or budget. I’ll check your preferences and show the total before you order.",
+    "Choose one or more dishes from the same restaurant. Try “Schezwan Fried Rice and Veg Manchurian”. I’ll show your total before checkout.",
   );
   watch().catch(() => say("Live updates paused. Ask for status."));
 }

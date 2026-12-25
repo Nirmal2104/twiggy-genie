@@ -43,6 +43,13 @@ const inputs = {
   add_to_cart: {
     dish_id: id,
     quantity: z.number().int().min(0).max(100).default(1),
+    additional_items: z
+      .array(
+        z.object({ dish_id: id, quantity: z.number().int().min(1).max(100) }),
+      )
+      .max(24)
+      .optional(),
+    swap_out: id.optional(),
     mode: z.enum(["add", "set", "replace"]).default("add"),
     restaurant_id: id.optional(),
   },
@@ -163,7 +170,7 @@ function safe(d, p, extra = []) {
     )
   );
 }
-const dishKey = d => d.name.split(" (")[0].toLowerCase();
+const dishKey = (d) => d.name.split(" (")[0].toLowerCase();
 const dishNames = new Set(dishes.map(dishKey));
 function menu(p, r, f) {
   const requested = (f.query || "").trim().toLowerCase();
@@ -253,12 +260,33 @@ function execute(u, name, args) {
         !a.restaurant_id || a.restaurant_id === d.restaurant_id,
         "Restaurant mismatch",
       );
-      if (a.mode === "replace") u.cart = {};
-      if (!a.quantity) delete u.cart[d.id];
-      else
-        u.cart[d.id] = (a.mode === "add" ? u.cart[d.id] || 0 : 0) + a.quantity;
-      delete u.preview;
-      return basket();
+      // Stage the entire meal first so a rejected line never leaves a partial order.
+      const prior = u.cart;
+      const next = a.mode === "replace" ? {} : { ...prior };
+      if (a.swap_out) {
+        check(
+          a.mode === "add" && Object.hasOwn(next, a.swap_out),
+          "Cart item changed",
+        );
+        delete next[a.swap_out];
+      }
+      for (const [idx, line] of [a, ...(a.additional_items || [])].entries()) {
+        const key = item(line.dish_id, line.quantity).id;
+        if (!line.quantity) delete next[key];
+        else
+          next[key] =
+            (idx || a.mode === "add" ? next[key] || 0 : 0) + line.quantity;
+        check(!(next[key] > 100), "Maximum 100 portions per item");
+      }
+      u.cart = next;
+      try {
+        const result = basket();
+        delete u.preview;
+        return result;
+      } catch (error) {
+        u.cart = prior;
+        throw error;
+      }
     }
     case "view_cart":
       return basket();

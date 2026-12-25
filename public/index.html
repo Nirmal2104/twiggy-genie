@@ -212,11 +212,209 @@
         padding: 8px;
       }
     }
+
+    :root {
+      --pine: #174c3b;
+      --muted: #e5ebe7;
+    }
+    body {
+      background: #f4f6f2;
+    }
+    header,
+    main {
+      max-width: 1240px;
+      padding: 20px 3%;
+    }
+    header {
+      padding-bottom: 6px;
+    }
+    section,
+    aside,
+    dialog {
+      box-shadow: 0 8px 30px #1b443009;
+      border-color: var(--muted);
+    }
+    aside {
+      min-width: 335px;
+    }
+    button {
+      transition: background 0.15s;
+    }
+    button:not(:disabled):hover {
+      background: #e3f3e9;
+      color: var(--pine);
+      border-color: #739987;
+    }
+    .spread {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .count,
+    .state {
+      font: 600 12px system-ui;
+      border-radius: 24px;
+      padding: 6px 10px;
+      background: #e8f5ed;
+      color: var(--pine);
+    }
+    .line {
+      border-bottom: 1px solid var(--muted);
+      padding: 12px 0;
+    }
+    .line strong {
+      font-size: 15px;
+    }
+    #cart .line div {
+      margin: 4px 0;
+    }
+    .quantity button,
+    .compact {
+      padding: 6px 11px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+    .quantity button {
+      min-width: 34px;
+      min-height: 34px;
+    }
+    .quantity .remove {
+      margin-left: auto;
+      color: #a53e21;
+      background: transparent;
+      border: none;
+    }
+    #actions button:first-child {
+      flex: 1;
+    }
+    .meter {
+      width: 100%;
+      height: 6px;
+      background: var(--muted);
+      border-radius: 5px;
+      overflow: hidden;
+      margin: 14px 0 4px;
+    }
+    #fill {
+      background: #2c8461;
+      height: 100%;
+      transition: width 0.2s;
+    }
+    .ticket {
+      padding: 14px;
+      background: #f6f8f5;
+      margin-bottom: 10px;
+      border-radius: 14px;
+      font-size: 14px;
+    }
+    .ticket p {
+      margin: 8px 0;
+    }
+    .ticket button {
+      display: block;
+      margin-top: 9px;
+    }
+    .ticket .state {
+      font-size: 11px;
+    }
+    .ticket .closed {
+      background: #ececea;
+      color: #565e5b;
+    }
+    #log button {
+      margin: 4px 6px 4px 0;
+    }
+    #log .choice[hidden] {
+      display: none;
+    }
+    #log .choice {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      gap: 10px;
+      text-align: left;
+    }
+    #log .choice b {
+      white-space: nowrap;
+      color: var(--pine);
+    }
+    #log .menu {
+      width: 100%;
+      max-width: 100%;
+      background: #f6f8f4;
+    }
+    .menu input {
+      width: 100%;
+      margin: 10px 0 5px;
+    }
+    #jump {
+      display: none;
+    }
+    #notice {
+      display: block;
+      min-height: 20px;
+      margin-top: 5px;
+    }
+    #log {
+      height: 44vh;
+      min-height: 260px;
+    }
+    #log details {
+      margin-top: 10px;
+    }
+    .mine {
+      background: #14543f;
+    }
+    .bubble {
+      font-size: 15px;
+    }
+    @media (max-width: 800px) {
+      main {
+        display: block;
+      }
+      aside {
+        margin-top: 12px;
+        min-width: 0;
+      }
+      header {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      header button {
+        padding: 8px;
+        font-size: 12px;
+      }
+      #jump {
+        display: block;
+      }
+      #log {
+        height: 40vh;
+      }
+      b.logo {
+        font-size: 28px;
+      }
+      .bubble {
+        max-width: 96%;
+      }
+      h1 {
+        font-size: 27px;
+      }
+      #ideas {
+        flex-wrap: wrap;
+        padding-bottom: 5px;
+      }
+      #ideas button {
+        white-space: nowrap;
+        padding: 7px 9px;
+      }
+    }
   </style>
   <header>
     <b class="logo">twiggy<span>✦</span></b>
     <div class="row">
-      <button id="account">Sign in</button
+      <button id="jump">Cart</button><button id="account">Sign in</button
       ><button id="exit" hidden>Log out</button>
     </div>
   </header>
@@ -240,16 +438,22 @@
       </form>
       <small id="notice"></small>
     </section>
-    <aside>
+    <aside id="panel">
       <span class="eyebrow">DELIVER TO</span
       ><strong id="me">Choose a city</strong><small id="prefs"></small>
       <hr />
-      <h2>Your cart</h2>
+      <div class="spread">
+        <h2>Your cart</h2>
+        <span class="count" id="count">0 items</span>
+      </div>
+      <small id="kitchen"></small>
       <div id="cart"></div>
       <hr />
       <b id="total">₹0</b>Subtotal
+      <div class="meter"><div id="fill"></div></div>
+      <small id="balance"></small>
       <div class="row" id="actions">
-        <button class="primary">Preview</button><button>Clear</button>
+        <button class="primary">Review order</button><button>Clear</button>
       </div>
       <hr />
       <div id="orders"></div>

@@ -126,21 +126,31 @@ test("account, multi-turn via MCP, second yes and budget", () =>
 
 test("unavailable momos never add an unrelated dish or replace the cart", () =>
   run(async (api) => {
-    const { token } = await api("eval/token", { ...p, city: "Pune", budget: 500 });
+    const { token } = await api("eval/token", {
+      ...p,
+      city: "Pune",
+      budget: 500,
+    });
     for (const message of ["i want momo", "momos", "veg momos under 300"]) {
       const before = await api("view_cart", {}, token);
       const r = await api("chat", { message }, token);
       assert.match(r.reply, /Unavailable on this menu: Momos/);
-      assert.ok(r.tools.some(t => t.tool === "search_restaurants"));
+      assert.ok(r.tools.some((t) => t.tool === "search_restaurants"));
       assert.deepEqual(await api("view_cart", {}, token), before);
-      if (message === "momos") await api("chat", {message:"Veg Manchurian"}, token);
+      if (message === "momos")
+        await api("chat", { message: "Veg Manchurian" }, token);
     }
   }));
 
 test("Wakad: typo selects Manchurian, unknown veg dish keeps the cart", () =>
-  run(async api => {
-    const {token} = await api("eval/token", {...p, city:"Pune", address:"wakad", budget:500});
-    const chat = message => api("chat", {message}, token);
+  run(async (api) => {
+    const { token } = await api("eval/token", {
+      ...p,
+      city: "Pune",
+      address: "wakad",
+      budget: 500,
+    });
+    const chat = (message) => api("chat", { message }, token);
     assert.match((await chat("i want momos")).reply, /Unavailable/);
     assert.match((await chat("veg manchurin")).reply, /Veg Manchurian/);
     const before = await api("view_cart", {}, token);
@@ -150,20 +160,83 @@ test("Wakad: typo selects Manchurian, unknown veg dish keeps the cart", () =>
   }));
 
 test("Pune menu, unavailable Maggi and all displayed choices", () =>
-  run(async api => {
-    const {token} = await api("eval/token", {...p, city:"Pune", budget:500});
-    const chat = message => api("chat", {message}, token);
+  run(async (api) => {
+    const { token } = await api("eval/token", {
+      ...p,
+      city: "Pune",
+      budget: 500,
+    });
+    const chat = (message) => api("chat", { message }, token);
     for (const term of ["maggie", "maggi", "momos"]) {
       assert.match((await chat(term)).reply, /Unavailable/);
     }
     const menu = (await chat("menu")).reply.split("\n").slice(1);
     assert.equal(menu.length, 20);
-    assert.equal((await api("view_cart", {},token)).total, 0);
+    assert.equal((await api("view_cart", {}, token)).total, 0);
     for (const row of menu) {
+      await chat("clear");
       const [name, price] = row.split(" · from ₹");
       const reply = await chat(name);
-      assert.ok(reply.reply.includes(name),reply.reply);
-      assert.equal((await api("view_cart", {},token)).items[0].name.split(" (")[0], name);
-      assert.equal((await api("view_cart", {},token)).total, Number(price));
+      assert.ok(reply.reply.includes(name), reply.reply);
+      assert.equal(
+        (await api("view_cart", {}, token)).items[0].name.split(" (")[0],
+        name,
+      );
+      assert.equal((await api("view_cart", {}, token)).total, Number(price));
     }
   }));
+
+test("two dishes, protected cart, independent orders and cancellation", () =>
+  run(async (api) => {
+    const { token } = await api("eval/token", {
+      ...p,
+      city: "Pune",
+      budget: 500,
+    });
+    const chat = (message) => api("chat", { message }, token);
+    const cart = () => api("view_cart", {}, token);
+    const history = async () => (await api("me", undefined, token)).orders;
+    await chat("Schezwan Fried Rice");
+    await chat("Veg Manchurian");
+    const meal = await cart();
+    assert.equal(meal.items.length, 2);
+    assert.equal(meal.total, 368);
+    await chat("Pav Bhaji");
+    assert.deepEqual(await cart(), meal);
+    await chat("increase " + meal.items[0].id);
+    assert.deepEqual(await cart(), meal);
+    await chat("remove " + meal.items[1].id);
+    assert.equal((await cart()).total, 184);
+    await chat("increase " + meal.items[0].id);
+    assert.equal((await cart()).total, 368);
+    await chat("decrease " + meal.items[0].id);
+    assert.equal((await cart()).total, 184);
+    await chat("clear");
+    const pair = await chat("Schezwan fried rice and veg manchurian");
+    assert.match(pair.reply, /₹368/);
+    assert.equal((await history()).length, 0);
+    await chat("yes");
+    await chat("Pav Bhaji");
+    await chat("yes");
+    const [second, first] = await history();
+    assert.equal(first.items.length, 2);
+    assert.equal(first.total, 368);
+    assert.notEqual(second.order_id, first.order_id);
+    await chat("cancel " + first.order_id);
+    const updated = await history();
+    assert.equal(updated[1].status, "CANCELLED");
+    assert.notEqual(updated[0].status, "CANCELLED");
+  }));
+test("failed batch preserves basket and preview", () => {
+  const u = { profile: p, cart: {}, orders: [] };
+  execute(u, "add_to_cart", { dish_id: "D0001" });
+  const v = execute(u, "preview_order", {});
+  assert.throws(() =>
+    execute(u, "add_to_cart", {
+      dish_id: "D0001",
+      additional_items: [{ dish_id: "D0002", quantity: 1 }],
+    }),
+  );
+  assert.equal(u.cart.D0001, 1);
+  assert.equal(u.preview.confirmation_id, v.confirmation_id);
+});
