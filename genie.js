@@ -135,6 +135,19 @@ module.exports = async function genie(raw, s, user, call) {
     ).test(t),
   );
   f.exclude = [...new Set([...(f.exclude || []), ...avoid])];
+  // A named unavailable dish must never fall through to a generic budget search.
+  const missing = t.match(/\b(momos?|dumplings?|pizza|burgers?|sushi|sandwich|pasta)\b/)?.[0];
+  if (missing && !names.some((name) => name.includes(missing))) {
+    const label = /^momos?$/.test(missing) ? "Momos" : missing;
+    const { restaurants } = await call("search_restaurants", { ...f, query: missing });
+    if (!restaurants.length) {
+      const nearby = /momo|dumpling/.test(missing) ? "chinese" : undefined;
+      const options = await call("search_restaurants", { ...f, cuisine: nearby });
+      const picks = [...new Set(options.restaurants.map(r => r.best_match.name.split(" (")[0]))].slice(0, 2);
+      const intro = "Unavailable on this menu: " + label + ". Your cart hasn't changed.";
+      return intro + (picks.length ? " Would you like " + picks.join(" or ") + " instead?" : " Which other dish would you like?");
+    }
+  }
   const query =
     names.find((n) => t.includes(n)) ||
     t.match(
