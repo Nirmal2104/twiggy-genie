@@ -6,6 +6,7 @@ const names = [
 module.exports = async function genie(raw, s, user, call) {
   const t = raw
     .toLowerCase()
+    .replace(/\bmanchur(?:in|an|ien)\b/g, "manchurian")
     .replace(/[.!?]+$/, "")
     .trim();
   const last = user.orders.find((o) => !o.cancelled);
@@ -151,13 +152,20 @@ module.exports = async function genie(raw, s, user, call) {
   const query =
     names.find((n) => t.includes(n)) ||
     t.match(
-      /chicken biryani|paneer biryani|biryani|paneer|dosa|pizza|burger|chicken|prawn|noodles|salad|rice|spice house \d+/,
+      /manchurian|chicken biryani|paneer biryani|biryani|paneer|dosa|pizza|burger|chicken|prawn|noodles|salad|rice|spice house \d+/,
     )?.[0];
   if (!swap && query) f.query = query;
   const cuisine = t.match(
     /chinese|south indian|north indian|dessert|seafood|healthy|street food/,
   )?.[0];
   if (cuisine) f.cuisine = cuisine;
+  // Unknown dish names should not turn "veg" into permission to pick anything.
+  if (!swap && !query && !cuisine) {
+    const unknown = t
+      .replace(/\b(i|am|m|want|please|order|me|get|a|an|some|something|food|dish|lunch|dinner|breakfast|light|spicy|veg|vegetarian|jain|under|below|within|budget|in|minutes?|mins?|that|arrives|no|without|free|peanuts?|dairy|gluten|soy|nuts?|eggs?|milk|for|two|one|and|recommend|suggest|mild|teekha)\b/g, " ")
+      .replace(/[^a-z]+/g, " ").trim();
+    if (unknown) return "I couldn't identify the dish. Which dish or cuisine should I search for?";
+  }
   if (
     !swap &&
     !query &&
