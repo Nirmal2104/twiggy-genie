@@ -115,10 +115,20 @@ async function send(message) {
       $("log").scrollTop = $("log").scrollHeight;
     });
     if (!n) trace.remove();
+    if (b?.textContent.includes(" · from ₹")) {
+      const [heading, ...rows] = b.textContent.split("\n");
+      b.textContent = heading;
+      for (const row of rows) {
+        const choice = append(b, row, "", "button");
+        choice.style.cssText = "display:block;margin-top:6px;width:100%;text-align:left";
+        choice.onclick = () => send(row.split(" · from ₹")[0]);
+      }
+      $("log").scrollTop = b.getBoundingClientRect().top - $("log").getBoundingClientRect().top + $("log").scrollTop;
+    }
     if (/say yes|with yes/i.test(b?.textContent))
       for (const word of ["Yes", "No"])
         append($("log"), word, "", "button").onclick = () => send(word);
-    $("log").scrollTop = $("log").scrollHeight;
+    if (!b?.querySelector("button")) $("log").scrollTop = $("log").scrollHeight;
     await refresh();
     $("notice").textContent = "";
   } catch (e) {
@@ -173,6 +183,9 @@ async function start() {
     $("error").textContent = e.message;
     return $("modal").showModal();
   }
+  const menuButton = append($("ideas"), "Browse menu", "primary", "button");
+  $("ideas").prepend(menuButton);
+  menuButton.onclick = () => send("menu");
   $("account").textContent = "Preferences";
   $("exit").hidden = false;
   $("creds").hidden = true;
@@ -180,7 +193,7 @@ async function start() {
     b.hidden = b.value !== "profile";
   $("title").textContent = "Your preferences";
   say(
-    "Tell me a dish, budget or spice level. I’ll check your preferences and show the total before you order.",
+    "Tap Browse menu for available dishes and prices, or tell me a dish or budget. I’ll check your preferences and show the total before you order.",
   );
   watch().catch(() => say("Live updates paused. Ask for status."));
 }
