@@ -1,0 +1,173 @@
+// Local intent planner. Only the exact confirmation branch can place an order.
+const dishes = require("./data/dishes.json");
+const names = [
+  ...new Set(dishes.map((d) => d.name.split(" (")[0].toLowerCase())),
+].sort((a, b) => b.length - a.length);
+module.exports = async function genie(raw, s, user, call) {
+  const t = raw
+    .toLowerCase()
+    .replace(/[.!?]+$/, "")
+    .trim();
+  const last = user.orders.find((o) => !o.cancelled);
+  const yes = /^(yes|haan|ha|confirm|yes please)$/.test(t);
+  async function preview() {
+    const v = await call("preview_order");
+    s.pending = v.confirmation_id;
+    s.high = v.requires_second_confirmation;
+    return (
+      v.items.map((d) => d.quantity + " × " + d.name).join(", ") +
+      " · ₹" +
+      v.total +
+      " · " +
+      Math.max(...v.items.map((d) => d.eta_minutes)) +
+      " min to " +
+      v.address +
+      ". Place this order? Say yes or no."
+    );
+  }
+  if (yes) {
+    if (!s.pending)
+      return "There is no active preview. What would you like to order?";
+    if (s.high && !s.twice) {
+      s.twice = true;
+      return "This is above ₹2,000. Confirm a second time with yes?";
+    }
+    const o = await call("place_order", {
+      confirmation_id: s.pending,
+      confirm_high_value: !!s.twice,
+    });
+    delete s.pending;
+    delete s.filters;
+    return (
+      "Placed ₹" + o.total + " · " + o.order_id + ". I’ll show updates here."
+    );
+  }
+  delete s.pending;
+  delete s.twice;
+  if (/^(no|nope|nahi)$/.test(t)) return "Nothing placed. Your cart is saved.";
+  if (/track|status|cancel/.test(t)) {
+    if (!last) return "There is no previous order.";
+    return (
+      await call(t.includes("cancel") ? "cancel_order" : "track_order", {
+        order_id: last.order_id,
+      })
+    ).status;
+  }
+  const basket = await call("view_cart"),
+    current = basket.items.at(-1);
+  if (/^(cart|checkout|preview|show cart)$/.test(t))
+    return current ? preview() : "Your cart is empty. What would you like?";
+  if (/^(clear|empty cart|remove)$/.test(t)) {
+    for (const d of basket.items)
+      await call("add_to_cart", { dish_id: d.id, quantity: 0 });
+    delete s.filters;
+    return "Cart cleared.";
+  }
+  if (/usual|reorder|same again/.test(t)) {
+    if (!last) return "No previous order yet. What should we try?";
+    for (const [i, d] of last.items.entries())
+      await call("add_to_cart", {
+        dish_id: d.id,
+        quantity: d.quantity,
+        mode: i ? "add" : "replace",
+      });
+    return preview();
+  }
+  const edit = /make it (?:one|two|three|[0-9])|quantity|kar do|^two$/.test(t);
+  const swap = /swap|less spicy|kam teekha|milder/.test(t);
+  const amount = Number(
+    t.match(/(?:order |make it |for |quantity |^)(\d+)\b/)?.[1] ||
+      (/\b(two|do plate)\b/.test(t)
+        ? 2
+        : /\bthree\b/.test(t)
+          ? 3
+          : swap
+            ? current?.quantity || 1
+            : 1),
+  );
+  if ((edit || swap) && !current) return "Which dish should I change?";
+  if (edit && !swap) {
+    if (!/\d|one|two|three/.test(t)) return "How many portions would you like?";
+    if (current.price * amount > (s.cap ?? Infinity))
+      return "That exceeds your requested budget. Choose a smaller quantity?";
+    await call("add_to_cart", {
+      dish_id: current.id,
+      mode: "set",
+      quantity: amount,
+    });
+    return preview();
+  }
+  const f = swap ? { ...s.filters } : {};
+  const cap = t.match(/(?:under|below|within|budget|tak)\s*₹?\s*(\d+)/);
+  const limit = swap
+    ? s.cap
+    : cap
+      ? Number(cap[1]) - (/under|below/.test(t) ? 1 : 0)
+      : user.profile.budget;
+  if (!amount || amount > 100) return "Choose between 1 and 100 portions.";
+  f.max_price = Math.floor(
+    Math.min(limit ?? Infinity, user.profile.budget) / amount,
+  );
+  const eta = t.match(/(\d+)\s*min/);
+  if (eta) f.max_eta = Number(eta[1]);
+  if (/vegetarian|\bveg\b/.test(t) && !/non.?veg/.test(t)) f.veg = true;
+  if (t.includes("jain")) f.diet = "jain";
+  if (/spicy|teekha/.test(t)) f.min_spice = 4;
+  if (swap || /mild|not spicy/.test(t)) {
+    delete f.min_spice;
+    delete f.query;
+    f.max_spice = swap ? current.spice_level - 1 : 2;
+    if (!f.max_spice) return "This dish is already at the lowest spice level.";
+  }
+  const avoid = [
+    "peanut",
+    "tree_nut",
+    "egg",
+    "gluten",
+    "soy",
+    "dairy",
+    "shellfish",
+    "milk",
+    "nuts",
+  ].filter((a) =>
+    new RegExp(
+      "(?:no |without |allergic to |avoid )" + a + "|" + a + "[ -]free",
+    ).test(t),
+  );
+  f.exclude = [...new Set([...(f.exclude || []), ...avoid])];
+  const query =
+    names.find((n) => t.includes(n)) ||
+    t.match(
+      /chicken biryani|paneer biryani|biryani|paneer|dosa|pizza|burger|chicken|prawn|noodles|salad|rice|spice house \d+/,
+    )?.[0];
+  if (!swap && query) f.query = query;
+  const cuisine = t.match(
+    /chinese|south indian|north indian|dessert|seafood|healthy|street food/,
+  )?.[0];
+  if (cuisine) f.cuisine = cuisine;
+  if (
+    !swap &&
+    !query &&
+    !cuisine &&
+    !f.veg &&
+    !f.diet &&
+    !f.min_spice &&
+    !f.max_spice &&
+    !cap
+  )
+    return "What dish or cuisine are you in the mood for?";
+  const { restaurants } = await call("search_restaurants", f);
+  if (!restaurants.length)
+    return "No safe match within your location, diet and budget. Would you like another dish or cuisine?";
+  const r = restaurants[0];
+  const menu = await call("get_menu", { ...f, restaurant_id: r.id });
+  const d = menu.dishes[0];
+  await call("add_to_cart", {
+    dish_id: d.id,
+    mode: "replace",
+    quantity: amount,
+  });
+  s.filters = f;
+  s.cap = limit;
+  return r.name + " · " + (await preview());
+};

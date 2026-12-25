@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Twiggy · Genie</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7f6ef;
+      color: #192f28;
+      font: 16px/1.5 system-ui;
+    }
+    header,
+    main {
+      max-width: 1120px;
+      margin: auto;
+      padding: 22px 4%;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    header {
+      justify-content: space-between;
+    }
+    b.logo {
+      font: italic bold 34px Georgia;
+      letter-spacing: -2px;
+    }
+    b.logo span {
+      color: #c44921;
+    }
+    main {
+      align-items: start;
+    }
+    section,
+    aside,
+    dialog {
+      border: 1px solid #deded5;
+      border-radius: 24px;
+      background: white;
+      padding: 24px;
+    }
+    section {
+      flex: 2;
+      min-width: 0;
+    }
+    aside {
+      flex: 1;
+    }
+    h1,
+    h2 {
+      font: normal 34px/1.15 Georgia;
+      margin: 10px 0 18px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 26px;
+    }
+    small,
+    summary {
+      color: #526a60;
+    }
+    small {
+      font-size: 13px;
+    }
+    button,
+    input,
+    select {
+      border: 1px solid #dddcd3;
+      padding: 12px 15px;
+      border-radius: 14px;
+      font: inherit;
+      color: inherit;
+      background: white;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    button:hover {
+      border-color: #da5124;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    button.primary {
+      background: #174c3b;
+      color: white;
+      border: 0;
+    }
+    #log {
+      height: 45vh;
+      overflow: auto;
+      padding: 10px 2px;
+      scrollbar-width: thin;
+    }
+    .bubble {
+      background: #eff4ed;
+      border-radius: 16px 16px 16px 3px;
+      padding: 14px;
+      margin: 10px 0;
+      max-width: 90%;
+      width: fit-content;
+      overflow-wrap: anywhere;
+    }
+    .mine {
+      margin-left: auto;
+      background: #174c3b;
+      color: white;
+      border-radius: 16px 16px 3px 16px;
+    }
+    #compose,
+    .row {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #message {
+      flex: 1;
+      min-width: 110px;
+    }
+    #ideas {
+      margin: 14px 0;
+    }
+    #ideas button {
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px dashed #d3d5ca;
+      margin: 20px 0;
+    }
+    dialog {
+      width: 440px;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #192f2880;
+    }
+    dialog input,
+    select {
+      width: 100%;
+      margin: 4px 0;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 13px;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 12px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 2px;
+      font-weight: bold;
+      color: #b84316;
+    }
+    #cart div {
+      margin: 12px 0;
+    }
+    #notice {
+      color: #af3312;
+    }
+    #total {
+      float: right;
+    }
+    #actions {
+      margin-top: 20px;
+    }
+    #orders {
+      overflow-wrap: anywhere;
+    }
+    #me {
+      display: block;
+      margin: 8px 0;
+    }
+    button[hidden] {
+      display: none;
+    }
+    @media (max-width: 740px) {
+      main {
+        display: block;
+        padding-top: 0;
+      }
+      aside {
+        margin-top: 12px;
+      }
+      section,
+      aside {
+        padding: 16px;
+      }
+      h1 {
+        font-size: 28px;
+      }
+      #log {
+        height: 36vh;
+      }
+      header {
+        padding: 14px;
+      }
+      header button {
+        padding: 8px;
+      }
+    }
+  </style>
+  <header>
+    <b class="logo">twiggy<span>✦</span></b>
+    <div class="row">
+      <button id="account">Sign in</button
+      ><button id="exit" hidden>Log out</button>
+    </div>
+  </header>
+  <main>
+    <section>
+      <span class="eyebrow">GENIE / FOOD ASSISTANT</span>
+      <h1>What are you craving?</h1>
+      <div id="log" aria-live="polite"></div>
+      <div id="ideas" class="row">
+        <button>Spicy veg under ₹300</button><button>Make it two</button
+        ><button>Less spicy</button><button>My usual</button>
+      </div>
+      <form id="compose">
+        <input
+          id="message"
+          required
+          maxlength="600"
+          placeholder="Ask Genie…"
+          aria-label="Your order"
+        /><button class="primary">Send</button>
+      </form>
+      <small id="notice"></small>
+    </section>
+    <aside>
+      <span class="eyebrow">DELIVER TO</span
+      ><strong id="me">Choose a city</strong><small id="prefs"></small>
+      <hr />
+      <h2>Your cart</h2>
+      <div id="cart"></div>
+      <hr />
+      <b id="total">₹0</b>Subtotal
+      <div class="row" id="actions">
+        <button class="primary">Preview</button><button>Clear</button>
+      </div>
+      <hr />
+      <div id="orders"></div>
+      <small
+        >Simulated orders only. Check allergy details with the restaurant before
+        eating.</small
+      >
+    </aside>
+  </main>
+  <dialog id="modal">
+    <form id="auth">
+      <h2 id="title">Try Genie</h2>
+      <div id="creds">
+        <input name="email" type="email" placeholder="Email" /><input
+          name="password"
+          type="password"
+          placeholder="Password · 8+ characters"
+        />
+      </div>
+      <div id="fields">
+        <select name="city" aria-label="City"></select
+        ><input
+          name="address"
+          placeholder="Address (defaults to city centre)"
+        />
+        <select name="diet" aria-label="Diet">
+          <option value="veg">Vegetarian</option>
+          <option value="jain">Jain</option>
+          <option value="eggetarian">Eggetarian</option>
+          <option value="nonveg">Non-vegetarian</option>
+        </select>
+        <input
+          name="allergens"
+          placeholder="Allergies, comma separated"
+          value="peanut"
+        />
+        <label
+          >Budget ₹<input
+            name="budget"
+            type="number"
+            min="0"
+            value="500" /></label
+        ><small
+          >ETA uses city centre unless coordinates are set via API. Saving
+          preferences clears the cart.</small
+        >
+      </div>
+      <p id="error"></p>
+      <div class="row">
+        <button value="eval/token" class="primary">Try as guest</button
+        ><button value="signup">Sign up</button
+        ><button value="login">Log in</button
+        ><button value="profile" hidden>Save preferences</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="/app.js"></script>
+</html>

@@ -1,0 +1,3 @@
+Twiggy Genie searches 3,000 dishes across six cities using a local rules-based chat agent and eight authenticated MCP tools.
+Server-side diet, allergy and budget checks protect the cart. Checkout needs a five-minute preview ID and extra approval above ₹2,000.
+The web app streams tool activity and simulated order updates, supports cart edits and can reorder a previous meal.
