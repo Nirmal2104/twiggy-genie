@@ -74,6 +74,21 @@ module.exports = async function genie(raw, s, user, call) {
       });
     return preview();
   }
+  if (/^(?:(?:show|list|browse)(?: me)?(?: the)? )?(?:menu|available dishes|dishes|what is available|what can i order)$/.test(t)) {
+    const { restaurants } = await call("search_restaurants");
+    const prices = new Map();
+    for (const r of restaurants) {
+      const menu = await call("get_menu", { restaurant_id: r.id });
+      for (const d of menu.dishes) {
+        const name = d.name.split(" (")[0];
+        prices.set(name, Math.min(prices.get(name) ?? Infinity, d.price));
+      }
+    }
+    if (!prices.size) return "No dishes match your current profile in this city.";
+    const list = [...prices].sort((a,b) => a[1]-b[1])
+      .map(([name, price]) => name + " · from ₹" + price);
+    return user.profile.city + " menu — " + prices.size + " dishes matching your profile. Choose a dish to preview. This replaces your cart.\n" + list.join("\n");
+  }
   const edit = /make it (?:one|two|three|[0-9])|quantity|kar do|^two$/.test(t);
   const swap = /swap|less spicy|kam teekha|milder/.test(t);
   const amount = Number(
@@ -137,12 +152,12 @@ module.exports = async function genie(raw, s, user, call) {
   );
   f.exclude = [...new Set([...(f.exclude || []), ...avoid])];
   // A named unavailable dish must never fall through to a generic budget search.
-  const missing = t.match(/\b(momos?|dumplings?|pizza|burgers?|sushi|sandwich|pasta)\b/)?.[0];
+  const missing = t.match(/\b(magg(?:i|ie|y)|momos?|dumplings?|pizza|burgers?|sushi|sandwich|pasta)\b/)?.[0];
   if (missing && !names.some((name) => name.includes(missing))) {
-    const label = /^momos?$/.test(missing) ? "Momos" : missing;
+    const label = /^magg/.test(missing) ? "Maggi" : /^momos?$/.test(missing) ? "Momos" : missing;
     const { restaurants } = await call("search_restaurants", { ...f, query: missing });
     if (!restaurants.length) {
-      const nearby = /momo|dumpling/.test(missing) ? "chinese" : undefined;
+      const nearby = /momo|dumpling|magg/.test(missing) ? "chinese" : undefined;
       const options = await call("search_restaurants", { ...f, cuisine: nearby });
       const picks = [...new Set(options.restaurants.map(r => r.best_match.name.split(" (")[0]))].slice(0, 2);
       const intro = "Unavailable on this menu: " + label + ". Your cart hasn't changed.";
@@ -164,7 +179,7 @@ module.exports = async function genie(raw, s, user, call) {
     const unknown = t
       .replace(/\b(i|am|m|want|please|order|me|get|a|an|some|something|food|dish|lunch|dinner|breakfast|light|spicy|veg|vegetarian|jain|under|below|within|budget|in|minutes?|mins?|that|arrives|no|without|free|peanuts?|dairy|gluten|soy|nuts?|eggs?|milk|for|two|one|and|recommend|suggest|mild|teekha)\b/g, " ")
       .replace(/[^a-z]+/g, " ").trim();
-    if (unknown) return "I couldn't identify the dish. Which dish or cuisine should I search for?";
+    if (unknown) return "I couldn't identify the dish. Type menu to see available dishes. Which dish or cuisine should I search for?";
   }
   if (
     !swap &&
