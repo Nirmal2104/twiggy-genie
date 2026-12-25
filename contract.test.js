@@ -148,3 +148,22 @@ test("Wakad: typo selects Manchurian, unknown veg dish keeps the cart", () =>
     assert.match((await chat("veg xyz under 300")).reply, /identify/);
     assert.deepEqual(await api("view_cart", {}, token), before);
   }));
+
+test("Pune menu, unavailable Maggi and all displayed choices", () =>
+  run(async api => {
+    const {token} = await api("eval/token", {...p, city:"Pune", budget:500});
+    const chat = message => api("chat", {message}, token);
+    for (const term of ["maggie", "maggi", "momos"]) {
+      assert.match((await chat(term)).reply, /Unavailable/);
+    }
+    const menu = (await chat("menu")).reply.split("\n").slice(1);
+    assert.equal(menu.length, 20);
+    assert.equal((await api("view_cart", {},token)).total, 0);
+    for (const row of menu) {
+      const [name, price] = row.split(" · from ₹");
+      const reply = await chat(name);
+      assert.ok(reply.reply.includes(name),reply.reply);
+      assert.equal((await api("view_cart", {},token)).items[0].name.split(" (")[0], name);
+      assert.equal((await api("view_cart", {},token)).total, Number(price));
+    }
+  }));
