@@ -163,7 +163,10 @@ function safe(d, p, extra = []) {
     )
   );
 }
+const dishKey = d => d.name.split(" (")[0].toLowerCase();
+const dishNames = new Set(dishes.map(dishKey));
 function menu(p, r, f) {
+  const requested = (f.query || "").trim().toLowerCase();
   if (
     !r.is_open ||
     r.city !== p.city ||
@@ -175,6 +178,7 @@ function menu(p, r, f) {
     .filter(
       (d) =>
         d.restaurant_id === r.id &&
+        (!dishNames.has(requested) || dishKey(d) === requested) &&
         safe(d, p, f.exclude) &&
         fits(d, f.diet) &&
         (!f.veg || fits(d, "veg")) &&
