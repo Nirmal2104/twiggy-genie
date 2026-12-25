@@ -136,3 +136,15 @@ test("unavailable momos never add an unrelated dish or replace the cart", () =>
       if (message === "momos") await api("chat", {message:"Veg Manchurian"}, token);
     }
   }));
+
+test("Wakad: typo selects Manchurian, unknown veg dish keeps the cart", () =>
+  run(async api => {
+    const {token} = await api("eval/token", {...p, city:"Pune", address:"wakad", budget:500});
+    const chat = message => api("chat", {message}, token);
+    assert.match((await chat("i want momos")).reply, /Unavailable/);
+    assert.match((await chat("veg manchurin")).reply, /Veg Manchurian/);
+    const before = await api("view_cart", {}, token);
+    assert.equal(before.items[0].price, 184);
+    assert.match((await chat("veg xyz under 300")).reply, /identify/);
+    assert.deepEqual(await api("view_cart", {}, token), before);
+  }));
