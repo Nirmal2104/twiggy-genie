@@ -53,14 +53,20 @@ Node uses a single process and writable SQLite storage. Keep one replica and mou
 ## AI usage log
 25 Dec 2026 — ChatGPT Codex generated the Node and edge adapters, UI, policy logic, tests and docs from the supplied brief, ran local evaluations and refined the cancellation schema. No external model processes customer data at runtime. Candidate review and interview preparation pending.
 
-## Live verification 25 Dec
-Demo: https://twiggy-genie-nn2104.nirmalneve123rps.chatgpt.site
-A fresh HTTP session loaded the page, created a token, previewed and placed a ₹272 simulated order, and tracked PLACED. The SDK listed all eight tools, fetched R001, added D0001 and previewed via /api/mcp. The hosted /mcp path returns HTTP 404 externally. This demo is **not ready for the contest's exact-path tests**. Local Node /mcp passed the SDK test. Deploy the Node version at the root of a public HTTPS service, then run:
+## Live verification · 25 December 2026
+[Open Twiggy Genie](https://twiggy-genie-h3o9.onrender.com) · [Source](https://github.com/Nirmal2104/twiggy-genie)
+
+The Render deployment runs the Node server. Its Streamable HTTP endpoint is https://twiggy-genie-h3o9.onrender.com/mcp. Create a fresh test account using the token instructions above. The following SDK check creates its own guest, discovers the eight tools and calls get_menu, add_to_cart and preview_order. It does not place an order.
+
 ```sh
-node remote.mjs https://your-node-host.example
+node remote.mjs https://twiggy-genie-h3o9.onrender.com
 ```
-This creates a disposable guest and previews only. To reproduce the alternate-path check:
-```sh
-node remote.mjs https://twiggy-genie-nn2104.nirmalneve123rps.chatgpt.site /api/mcp
-```
-After deployment, test signup, reload, guest chat, edit, explicit approval and tracking in an incognito window. Keep the service and storage active through 31 Jan 2027. The public source package excludes hosting account configuration, databases, tokens and installed dependencies.
+
+For a chat demo choose Pune, vegetarian, peanut exclusion and ₹500. Try “i want momos” and then “veg manchurin”. The first request offers available alternatives without editing the basket. The second previews Veg Manchurian. Check the preview before approving. A separate Bengaluru test exercised confirmation, simulated placement and tracking.
+
+### Known limits
+- Free hosting can take time to wake up. Local SQLite state can reset after sleep, restart or redeployment. Start a fresh guest session if authentication expires. Use fictional test data only.
+- The agent uses rules and selected spelling variants. Unsupported phrases can still give poor matches. No live maps or real orders.
+- The local suite has five tests including the Wakad spelling regression. The 40-turn evaluation above measures a separate set of scenarios.
+
+AI usage update: Codex helped reproduce the unwanted Pani Puri fallback, change genie.js, add regression tests and verify the Render demo. The chat recognises selected Manchurian spellings and asks for clarification on unknown dish names with generic filters.
