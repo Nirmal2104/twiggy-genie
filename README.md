@@ -17,7 +17,7 @@ npm start
 Open http://localhost:3000 in a fresh browser. Choose **Try as guest** for a fresh test login, or create a unique email/password (8+ characters) and log back in. No shared passwords. Defaults in .env.example are optional. To override them, set environment variables or run node --env-file=.env server.js with a copy of the example. Keep the database outside source control. Docker users can build with docker build -t twiggy . and start with docker run --rm -p 3000:3000 -v twiggy-data:/storage twiggy.
 
 ## Try the agent
-Select Bengaluru, veg, peanut, ₹500. Ask “spicy veg under ₹300 in 30 minutes”. Expand the trace. Say “no” to keep the basket without ordering. Try “dosa”, “make it two”, “preview”, “yes”, “track”, “cancel”. If an edit exceeds your limit, the previous cart remains. “Clear” resets it. “My usual” rechecks the most recent non-cancelled meal. Limited Hinglish phrases include “kam teekha”, “haan” and “nahi”. This is a local rules-based planner with no hosted LLM. It supports a subset of free-form English. Unexpected phrasing can need clarification or yield a poor match. Check the preview.
+Select Bengaluru, veg, peanut, ₹500. Ask “spicy veg under ₹300 in 30 minutes”. Expand the trace. Say “no” to keep the basket without ordering. Try “dosa”, “make it two”, “preview”, “yes”, “track”, “cancel”. If an edit exceeds your limit, the previous cart remains. “Clear” resets it. “My usual” rechecks the most recent non-cancelled meal. Limited Hinglish phrases include “kam teekha”, “haan” and “nahi”. This is a local rules-based planner with optional AI ranking for explicit suggestion requests. It supports a subset of free-form English. Unexpected phrasing can need clarification or yield a poor match. Check the preview.
 
 ## External MCP client
 Use PowerShell. Replace the base with the deployed HTTPS origin for remote tests.
@@ -56,7 +56,7 @@ npm run eval uses a fresh in-memory SQLite DB and an actual HTTP chat request pe
 Node uses a single process and writable SQLite storage. Keep one replica and mount a persistent disk. For the edge build run npm run build. Bind a D1 database as DB and deploy the generated ES module dist/server/index.js. The adapter creates its own two tables on first request. It calls the registered tools as shared functions in chat, while the Node version uses loopback MCP HTTP. Public demos need abuse controls, retention limits and monitoring before production use. Simulated status advances every 15 seconds. No voice, group ordering or weather features.
 
 ## AI usage log
-25 Dec 2026 — ChatGPT Codex generated the Node and edge adapters, UI, policy logic, tests and docs from the supplied brief, ran local evaluations and refined the cancellation schema. No external model processes customer data at runtime. Candidate review and interview preparation pending.
+25 Dec 2026 — ChatGPT Codex generated the Node and edge adapters, UI, policy logic, tests and docs from the supplied brief, ran local evaluations and refined the cancellation schema. Ordinary checkout stays local. See optional ranking below. Candidate review and interview preparation pending.
 
 ## Live verification · 25 December 2026
 [Open Twiggy Genie](https://twiggy-genie-h3o9.onrender.com) · [Source](https://github.com/Nirmal2104/twiggy-genie)
@@ -72,8 +72,11 @@ For a chat demo choose Pune, vegetarian, peanut exclusion and ₹500. Try “i w
 ### Known limits
 - Free hosting can take time to wake up. Local SQLite state can reset after sleep, restart or redeployment. Start a fresh guest session if authentication expires. Use fictional test data only.
 - The agent uses rules and selected spelling variants. Unsupported phrases can still give poor matches. No live maps or real orders.
-- The local suite has eight tests including the Wakad spelling regression. The 40-turn evaluation above measures a separate set of scenarios.
+- The local suite has ten tests including the Wakad spelling regression. The 40-turn evaluation above measures a separate set of scenarios.
 
 AI usage update: Codex helped reproduce the unwanted Pani Puri fallback, change genie.js, add regression tests and verify the Render demo. The chat recognises selected Manchurian spellings and asks for clarification on unknown dish names with generic filters.
 
 Codex assisted with multi-item ordering, quantity controls, order history and regression tests. Desktop and mobile checks used simulated orders on a local Node server.
+
+## Optional recommendations on Node
+Try “mujhe 300 ke andar kuch tikha veg chahiye” without any key. For AI ranking, configure GROQ_API_KEY only on the server and use Suggestions, e.g. “AI suggest light lunch under 350”. GROQ_MODEL defaults to llama-3.3-70b-versatile. The explicit command sends the text following the prefix and matching menu fields to Groq when configured. Do not enter personal details. Provider limits and costs may apply. Missing key, timeout, invalid IDs or no match fall back to menu options. Type the chosen dish separately and review its actual price. No generated response can authorize checkout. The recorded evaluation uses ordinary local prompts, not this provider. Codex helped add the optional adapter and mocked tests.

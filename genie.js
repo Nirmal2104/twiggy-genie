@@ -3,14 +3,43 @@ const dishes = require("./data/dishes.json");
 const names = [
   ...new Set(dishes.map((d) => d.name.split(" (")[0].toLowerCase())),
 ].sort((a, b) => b.length - a.length);
-module.exports = async function genie(raw, s, user, call) {
+module.exports = async function genie(raw, s, user, call, recommend) {
+  const suggest = /^ai suggest\s+/i.test(raw);
   const t = raw
+    .replace(/^ai suggest\s+/i, "")
     .toLowerCase()
     .replace(/\bmanchur(?:in|an|ien)\b/g, "manchurian")
     .replace(/[.!?]+$/, "")
-    .trim();
+    .replace(/(?:₹\s*)?(\d+)\s*(?:rs\.?|rupaye|rupees)?\s*(?:ke andar|tak)\b/g, "within $1")
+    .replace(/\b(?:teekha|tikha|teekhi|tikhi|chatpata)\b/g, "spicy")
+    .replace(/^kam spicy$/,"less spicy").replace(/\bkam spicy\b/g,"mild")
+    .replace(/\b(?:moongfali|mungfali|peanuts?)\s*(?:nahi|mat|nhi)\b/g,"no peanut")
+    .replace(/\b(?:bina|without) (?:moongfali|mungfali)\b/g,"no peanut")
+    .replace(/\b(?:do plate|do plates)\b/g, "two")
+    .replace(/\b(?:mujhe|mujhe kuch|chahiye|dikhao|batao|bata|kuch|khana|khane|mein|wala|lao|bhai)\b/g," ")
+    .replace(/\s+/g," ").trim();
   const last = user.orders.find((o) => !o.cancelled);
-  const yes = /^(yes|haan|ha|confirm|yes please)$/.test(t);
+  // Leave this path before processing any command that can change state.
+  if (suggest) {
+    delete s.pending;
+    delete s.twice;
+    if (!recommend) return "Use Browse menu for suggestions on this server.";
+    const cart = await call("view_cart");
+    const cap = t.match(/(?:under|below|within|budget)\s*₹?\s*(\d+)/);
+    const filters = {
+      max_price: Math.min(user.profile.budget, s.cap ?? Infinity,
+        cap ? Number(cap[1]) - (/under|below/.test(cap[0]) ? 1 : 0) : Infinity),
+      exclude: ["peanut","soy","gluten","dairy","egg","shellfish","tree_nut"].filter(x=>t.includes(x))
+    };
+    if (/\bveg\b|vegetarian/.test(t)) filters.veg = true;
+    if (t.includes("jain")) filters.diet = "jain";
+    if (/mild|not spicy|less spicy/.test(t)) filters.max_spice = 2;
+    else if (t.includes("spicy")) filters.min_spice = 4;
+    const eta = t.match(/(\d+)\s*min/);
+    if (eta) filters.max_eta = Number(eta[1]);
+    return recommend(raw.replace(/^ai suggest\s+/i,""), filters, cart, call);
+  }
+  const yes = /^(yes|haan|ha|confirm|yes please)[.!?]*$/i.test(raw.trim());
   async function preview() {
     const v = await call("preview_order");
     s.pending = v.confirmation_id;

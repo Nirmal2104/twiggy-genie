@@ -25,3 +25,6 @@ The authenticated account supplies identity. Clients cannot set another owner or
 A preview is a five-minute random ID linked to the account and exact cart. Editing invalidates it. Placing consumes it. A second yes is required above ₹2000 in Genie. External MCP clients must capture that second consent themselves. The API verifies the flag, not the human conversation. Explicit confirmation branches prevent a recommendation from directly placing an order.
 
 Node serializes synchronous tool mutations within one process. Edge writes compare the stored revision before committing. Conflicting writes fail instead of double ordering. Tool sequences are not one transaction. JSON per account simplifies isolation but grows with history. A larger service would normalize orders, index search, limit requests and add retention policies. The local planner avoids model cost and arbitrary generated tool arguments at the expense of language coverage.
+
+## Optional ranking
+On Node, explicit AI suggest turns only call view_cart, search_restaurants and get_menu. recommendations.js ranks filtered IDs using Groq when configured. Only request text and candidate menu fields leave the server. No profile object or authentication data is included. The model has no tool access. Ordinary chat still uses local rules.

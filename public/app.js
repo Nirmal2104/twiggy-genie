@@ -160,6 +160,7 @@ async function watch() {
 async function send(message, label = message) {
   if (!token) return $("modal").showModal();
   if (working || !message.trim()) return;
+  if (/^ai suggest\s+/i.test(message.trim()) && !confirm("If AI is enabled, Groq receives the request text and matching food options. Do not include private details. Continue?")) return;
   for (const b of $("log").querySelectorAll(".approval")) b.remove();
   working = true;
   $("notice").textContent = "Checking…";
@@ -284,6 +285,12 @@ async function start() {
   }
   const menuButton = append($("ideas"), "Browse menu", "primary", "button");
   $("ideas").prepend(menuButton);
+  const ideas = append($("ideas"), "Suggestions", "", "button");
+  ideas.onclick = () => {
+    $("message").value = "AI suggest ";
+    $("notice").textContent = "When enabled, Groq receives this food request and matching menu options. Avoid personal details.";
+    $("message").focus();
+  };
   menuButton.onclick = () => send("menu");
   $("account").textContent = "Preferences";
   $("exit").hidden = false;

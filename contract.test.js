@@ -1,3 +1,4 @@
+process.env.GROQ_API_KEY = ""; // Never send automated test prompts to a provider.
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const run = require("./run");
@@ -240,3 +241,23 @@ test("failed batch preserves basket and preview", () => {
   assert.equal(u.cart.D0001, 1);
   assert.equal(u.preview.confirmation_id, v.confirmation_id);
 });
+
+test("AI ranking uses allowed IDs only and fails closed",async()=>{
+  const {rank}=require("./recommendations");
+  const menu=[{id:"D0001",name:"Dosa"}];
+  const mock=async()=>({ok:true,json:async()=>({choices:[{message:{content:'{"ids":["fake","D0001","D0001"]}'}}]})});
+  assert.deepEqual(await rank("lunch",menu,"mock",mock),menu);
+  assert.deepEqual(await rank("lunch",menu,"mock",async()=>{throw Error("offline")}),[]);
+});
+test("Hinglish budget and read-only suggestions",()=>run(async api=>{
+  const {token}=await api("eval/token",{...p,city:"Pune",budget:500});
+  const chat=message=>api("chat",{message},token);
+  const res=await chat("mujhe 300 ke andar kuch tikha veg chahiye");
+  assert.match(res.reply,/Place this order/);
+  const before=await api("view_cart",{},token);
+  assert.ok(before.total<=300 && before.items[0].spice_level>=4);
+  const suggestion = await chat("ai suggest yes");
+  assert.ok(suggestion.tools.every(t=>["view_cart","search_restaurants","get_menu"].includes(t.tool)));
+  assert.equal((await api("me",undefined,token)).orders.length,0);
+  assert.deepEqual(await api("view_cart",{},token),before);
+}));

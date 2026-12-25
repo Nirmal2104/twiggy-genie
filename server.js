@@ -19,6 +19,7 @@ const {
   cities,
 } = require("./commerce");
 const agent = require("./genie");
+const { recommend } = require("./recommendations");
 const db = new DatabaseSync(process.env.DB || "twiggy.sqlite");
 db.exec(
   "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,password TEXT,state TEXT);CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT,expiry INTEGER)",
@@ -198,7 +199,7 @@ app.post("/api/chat", async (req, res) => {
     }
     const u = load(req.uid),
       dialog = u.dialog || {};
-    const answer = await agent(text, dialog, u, call);
+    const answer = await agent(text, dialog, u, call, recommend);
     update(req.uid, (current) => {
       current.dialog = dialog;
     });
