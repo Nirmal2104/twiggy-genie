@@ -57,6 +57,11 @@ async function recommend(prompt, filters, cart, call) {
   }
   const options=[...picks.values()].sort((a,b)=>a.price-b.price);
   if(!options.length)return "No matches within the current filters. Your cart is unchanged.";
+  // Prefer meal-style options for light lunches without claiming nutritional values.
+  if (/\b(healthy|light)\b/i.test(prompt) && /\b(lunch|meal|dinner)\b/i.test(prompt)) {
+    const meals = options.filter(d => /salad|khichdi|idli|bowl/i.test(d.name));
+    if (meals.length) options.splice(0, options.length, ...meals);
+  }
   const key=process.env.GROQ_API_KEY?.trim().replace(/^["']|["']$/g,"").trim();
   let reason=key?"no AI match":"AI off";
   const selected=await rank(prompt,options,key,fetch,message=>{reason=message});
