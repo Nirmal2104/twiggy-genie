@@ -58,15 +58,21 @@ async function recommend(prompt, filters, cart, call) {
   const options=[...picks.values()].sort((a,b)=>a.price-b.price);
   if(!options.length)return "No matches within the current filters. Your cart is unchanged.";
   // Prefer meal-style options for light lunches without claiming nutritional values.
-  if (/\b(healthy|light)\b/i.test(prompt) && /\b(lunch|meal|dinner)\b/i.test(prompt)) {
-    const meals = options.filter(d => /salad|khichdi|idli|bowl/i.test(d.name));
-    if (meals.length) options.splice(0, options.length, ...meals);
+  const lightMeal = /\b(healthy|light)\b/i.test(prompt) && /\b(lunch|meal|dinner)\b/i.test(prompt);
+  let filteredMeals = false;
+  if (lightMeal) {
+    const meals = options.filter(d => /salad|khichdi|idli|upma|bowl/i.test(d.name));
+    filteredMeals = meals.length > 0;
+    if (filteredMeals) options.splice(0, options.length, ...meals);
   }
   const key=process.env.GROQ_API_KEY?.trim().replace(/^["']|["']$/g,"").trim();
   let reason=key?"no AI match":"AI off";
   const selected=await rank(prompt,options,key,fetch,message=>{reason=message});
   const heading=selected.length?"AI suggestions":`Menu alternatives (${reason})`;
   const rows=(selected.length?selected:options.slice(0,3)).map(d=>d.name+" · ₹"+d.price+" · "+d.minutes+" min");
-  return heading+" — "+rows.join(" / ")+". Cart unchanged. Type a dish name to preview it.";
+  const extra = filteredMeals && selected.length === 1 && options.length === 2
+    ? options.find(d => d.id !== selected[0].id) : null;
+  const other = extra ? ". Another menu option: "+extra.name+" · ₹"+extra.price+" · "+extra.minutes+" min" : "";
+  return heading+" — "+rows.join(" / ")+other+". Cart unchanged. Type a dish name to preview it.";
 }
 module.exports={rank,recommend};
