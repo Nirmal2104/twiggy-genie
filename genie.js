@@ -131,7 +131,7 @@ module.exports = async function genie(raw, s, user, call, recommend) {
     }
     return preview();
   }
-  if (/^(cart|checkout|preview|show cart)$/.test(t))
+  if (/^(cart|checkout|preview|view cart|show cart|show my cart|view my cart)$/.test(t))
     return current ? preview() : "Your cart is empty. What would you like?";
   if (/^(clear|empty cart|remove)$/.test(t)) {
     for (const d of basket.items)
